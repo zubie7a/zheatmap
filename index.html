@@ -61,9 +61,18 @@
   #restart { margin-top:12px; width:100% }
   #history { position:absolute; z-index:1000; bottom:24px; left:16px; width:min(278px, 100vw - 32px); background:white; border:0; border-radius:12px; box-shadow:0 2px 12px #17243926; overflow:hidden }
   #history summary { padding:12px 16px }
-  #local, #activity-search { margin:0 12px 10px; width:calc(100% - 24px) }
-  #activity-search { box-sizing:border-box; cursor:text; font:inherit; padding:7px 10px; border:1px solid #ddd; border-radius:6px }
-  .dark #activity-search { border-color:#43536a }
+  #local, #history input, #list-tabs { margin:0 12px 10px; width:calc(100% - 24px) }
+  #history input { box-sizing:border-box; cursor:text; font:inherit; padding:7px 10px; border:1px solid #ddd; border-radius:6px }
+  .dark #history input { border-color:#43536a }
+  #list-tabs:not([hidden]) { display:flex; gap:4px }
+  #list-tabs button { flex:1; padding:5px }
+  #list-tabs button[aria-pressed=true] { background:#2454ac; color:white; border-color:transparent }
+  #list-tabs #route-tab[aria-pressed=true] { background:#08623d }
+  #history:not(.show-routes) :is(#route-search,#route-count), .show-routes :is(#count,#activity-search,#local), label[hidden] { display:none }
+  #history.show-routes #entries [aria-pressed=true] { background:#dcfae4; box-shadow:inset 4px 0 #46d774 }
+  .dark #history.show-routes #entries [aria-pressed=true] { background:#16442e }
+  #history.show-routes #entries:not(:has(button:not([hidden])))::before { content:'No matching routes' }
+  #display-routes { margin:0; width:18px; height:18px; accent-color:#08623d }
   #order { position:absolute; top:6px; right:12px; font-size:12px; padding:4px; color:#36534a }
   #entries { max-height:min(29dvh,240px); overflow:auto; overscroll-behavior:contain }
   #entries:not(:has(button:not([hidden])))::before { content:'No matching activities'; display:block; padding:12px 16px }
@@ -78,6 +87,8 @@
   #entries [aria-pressed=true] canvas { background:white }
   #history ~ nav { max-height:calc(100dvh - 124px) }
   #history[open] ~ nav { max-height:calc(100dvh - 215px - min(29dvh,240px)) }
+  #history:has(#list-tabs:not([hidden])) #entries { max-height:min(23dvh,200px) }
+  #history[open]:has(#list-tabs:not([hidden])) ~ nav { max-height:calc(100dvh - 258px - min(23dvh,200px)) }
   @media(max-width:640px) { nav { max-height:30dvh !important } }
   .theme { display:flex; width:fit-content; padding:3px; gap:2px; background:#dce5f3; border-radius:10px }
   #welcome .theme { margin:0 auto 20px }
@@ -140,12 +151,17 @@
 </main>
 <div id="map" hidden></div>
 <details id="history" hidden open>
-  <summary id="count">Activities</summary>
+  <summary><span id="count">Activities</span><span id="route-count">Routes</span></summary>
   <select id="order" aria-label="Activity order">
     <option value="newest">Newest first</option>
     <option value="oldest">Oldest first</option>
   </select>
+  <div id="list-tabs" role="group" aria-label="Browse" hidden>
+    <button id="activity-tab" aria-pressed="true">Activities</button>
+    <button id="route-tab" aria-pressed="false">Routes</button>
+  </div>
   <input id="activity-search" type="search" placeholder="Search by activity name" aria-label="Search by activity name">
+  <input id="route-search" type="search" placeholder="Search by route name" aria-label="Search by route name">
   <button disabled id="local" title="Find the largest group of activity starts within 5 km of a starting point">Most active area</button>
   <div id="entries"></div>
 </details>
@@ -172,6 +188,7 @@
   <label>Activity type
     <select id="activity-type"><option value="">All types</option></select>
   </label>
+  <label hidden>Display routes <input type="checkbox" id="display-routes" role="switch"></label>
   <details id="dates">
     <summary>Date range</summary>
     <label>Start <input type="date" id="start"></label>
@@ -184,6 +201,7 @@
   </details>
   <details id="style">
     <summary>Line style</summary>
+    <label hidden>Edit <select id="style-target"><option value="activities">Activities</option><option value="routes">Routes</option></select></label>
     <label>Color <input id="color" type="color" value="#0038a8"></label>
     <label for="transparency">Transparency <output id="percent">0%</output></label>
     <input id="transparency" type="range" min="0" max="100" value="0">
@@ -217,16 +235,37 @@
   const transparency = document.querySelector('#transparency');
   const thickness = document.querySelector('#width');
   const routes = L.featureGroup();
-  function updateStyle() {
-    document.querySelector('#brand').style.setProperty('--line', color.value);
-    document.querySelector('#percent').value = `${transparency.value}%`;
-    document.querySelector('#pixels').value = `${thickness.value} px`;
-    routes.setStyle({color:color.value, opacity:1-transparency.valueAsNumber/100, weight:thickness.valueAsNumber});
+  const savedLayer = L.featureGroup();
+  const target = document.querySelector('#style-target');
+  const defaults = {
+    activities:{color:'#0038a8', transparency:0, weight:1},
+    routes:{color:'#08623d', transparency:0, weight:2}
+  };
+  const styles = {...defaults};
+  function applyStyle(key) {
+    const style = styles[key];
+    const group = key === 'routes' ? savedLayer : routes;
+    group.setStyle({color:style.color, opacity:1-style.transparency/100, weight:style.weight});
+    if (key === 'activities') document.querySelector('#brand').style.setProperty('--line', style.color);
   }
-  panel.oninput = updateStyle;
+  function showStyle() {
+    const style = styles[target.value];
+    color.value = style.color;
+    transparency.value = style.transparency;
+    thickness.value = style.weight;
+    document.querySelector('#percent').value = `${style.transparency}%`;
+    document.querySelector('#pixels').value = `${style.weight} px`;
+  }
+  target.onchange = showStyle;
+  for (const input of [color, transparency, thickness]) input.oninput = () => {
+    styles[target.value] = {color:color.value, transparency:transparency.valueAsNumber, weight:thickness.valueAsNumber};
+    applyStyle(target.value);
+    showStyle();
+  };
   document.querySelector('#reset').onclick = () => {
-    for (const input of panel.querySelectorAll('input')) input.value = input.defaultValue;
-    updateStyle();
+    styles[target.value] = defaults[target.value];
+    applyStyle(target.value);
+    showStyle();
   };
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && panel.open) {
@@ -243,7 +282,7 @@
   });
   document.querySelector('#restart').onclick = () => location.reload();
 
-  function draw({tracks, types}) {
+  function draw({tracks, types, saved}) {
   const map = L.map('map',{
     preferCanvas:true, zoomControl:false,
     zoomSnap:0.5, zoomDelta:0.5, wheelPxPerZoomLevel:120
@@ -265,7 +304,7 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }
   saveSvg.onclick = () => {
-    const ordered = activities.filter(a => routes.hasLayer(a.route))
+    const ordered = [...activities, ...savedRoutes].filter(a => map.hasLayer(a.route))
       .sort((a,b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity));
     const svg = routeSvg(map, ordered.map(a => a.route));
     if (!svg) return alert('No visible routes. Adjust the map or line opacity and try again.');
@@ -320,10 +359,57 @@
   for (const type of types) {
     if (mapped.has(type)) activityType.add(new Option(type, type));
   }
-  const activities = tracks.map(({lines,...metadata}) => ({...metadata, route:L.polyline(lines,{interactive:false})}));
+  function makeTrack({lines,...metadata}) {
+    return {...metadata, route:L.polyline(lines,{interactive:false})};
+  }
+  const activities = tracks.map(makeTrack);
+  const savedRoutes = saved.map(makeTrack);
+  for (const item of savedRoutes) {
+    item.meters = 0;
+    for (const line of item.route.getLatLngs()) {
+      for (let i=1; i<line.length; i++) item.meters += line[i-1].distanceTo(line[i]);
+    }
+  }
   const chronological = [...activities].sort((a,b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity));
   const dated = chronological.filter(a => a.date);
-  const history = activityList(map, chronological);
+  const history = activityList(map, chronological, savedRoutes);
+  const displayRoutes = document.querySelector('#display-routes');
+  const routeSearch = document.querySelector('#route-search');
+  displayRoutes.parentElement.hidden = !savedRoutes.length;
+  function updateExports() {
+    saveSvg.disabled = save.disabled = !routes.getLayers().length && !(displayRoutes.checked && savedLayer.getLayers().length);
+  }
+  function filterSaved() {
+    const query = routeSearch.value.trim().toLowerCase();
+    for (const {title, route} of savedRoutes) {
+      if (title.toLowerCase().includes(query)) savedLayer.addLayer(route);
+      else savedLayer.removeLayer(route);
+    }
+    applyStyle('routes');
+    history.filter(savedLayer, true);
+    const n = savedLayer.getLayers().length;
+    document.querySelector('#route-count').textContent = `${n} ${n === 1 ? 'route' : 'routes'}`;
+    updateExports();
+  }
+  routeSearch.oninput = () => {
+    filterSaved();
+    document.querySelector('#entries').scrollTop = 0;
+  };
+  function toggleRoutes() {
+    const enabled = displayRoutes.checked;
+    history.enableRoutes(enabled);
+    target.parentElement.hidden = !enabled;
+    if (enabled) {
+      filterSaved();
+      savedLayer.addTo(map);
+    } else {
+      savedLayer.remove();
+      target.value = 'activities';
+      showStyle();
+    }
+    updateExports();
+  }
+  displayRoutes.onchange = toggleRoutes;
   let timer = null;
   function showCount(n) {
     count.textContent = `${n} ${n === 1 ? 'activity' : 'activities'}`;
@@ -340,12 +426,13 @@
       else routes.removeLayer(route);
     }
     history.filter(routes);
-    updateStyle();
+    applyStyle('activities');
     const n = routes.getLayers().length;
     if (invalid) count.textContent = 'End is before start';
     else showCount(n);
     animate.disabled = !dated.some(a => routes.hasLayer(a.route));
-    saveSvg.disabled = save.disabled = local.disabled = !n;
+    local.disabled = !n;
+    updateExports();
   }
   function resetPlayback() {
     if (timer === null) return;
@@ -412,6 +499,12 @@
   if (local.disabled) map.setView([0,0], 2);
   else localView();
   routes.addTo(map);
+  if (!activities.length) {
+    displayRoutes.checked = true;
+    toggleRoutes();
+    history.switchList(true);
+    map.fitBounds(savedLayer.getBounds(), {padding:[40,40],maxZoom:17});
+  }
   local.onclick = localView;
   }
 </script>

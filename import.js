@@ -1,4 +1,4 @@
-const relevant = path => /(?:^|\/)(activities\.csv|activities\/[^/]+\.(fit|gpx)(\.gz)?)$/i.test(path);
+const relevant = path => /(?:^|\/)(activities|routes)(\.csv|\/[^/]+\.(fit|gpx)(\.gz)?)$/i.test(path);
 
 async function droppedFolder(root) {
   const files = [];
@@ -9,7 +9,7 @@ async function droppedFolder(root) {
       const batch = await new Promise((resolve,reject) => reader.readEntries(resolve,reject));
       if (!batch.length) break;
       for (const entry of batch) {
-        if (entry.isDirectory && /^activities$/i.test(entry.name)) await visit(entry);
+        if (entry.isDirectory && /^(activities|routes)$/i.test(entry.name)) await visit(entry);
         if (entry.isFile && relevant(entry.fullPath)) {
           const file = await new Promise((resolve,reject) => entry.file(resolve,reject));
           files.push({file, path:entry.fullPath});

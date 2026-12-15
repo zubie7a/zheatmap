@@ -1,6 +1,6 @@
 import L from 'leaflet';
 
-function drawPreview(canvas, route) {
+function drawPreview(canvas, route, saved) {
   const ctx = canvas.getContext('2d');
   const bounds = route.getBounds();
   const project = point => L.CRS.EPSG3857.latLngToPoint(point, 18);
@@ -8,7 +8,7 @@ function drawPreview(canvas, route) {
   const size = project(bounds.getSouthEast()).subtract(origin);
   const scale = (canvas.width - 16) / (Math.max(size.x, size.y) || 1);
   ctx.translate((canvas.width - size.x * scale) / 2, (canvas.height - size.y * scale) / 2);
-  ctx.strokeStyle = '#ff0000';
+  ctx.strokeStyle = saved ? '#15965a' : '#ff0000';
   ctx.lineWidth = 3;
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const part of route.getLatLngs()) {
@@ -21,7 +21,7 @@ function drawPreview(canvas, route) {
   ctx.stroke();
 }
 
-export function activityList(map, activities) {
+export function activityList(map, activities, savedRoutes) {
   const panel = document.querySelector('#history');
   const entries = document.querySelector('#entries');
   const controls = document.querySelector('nav');
@@ -38,14 +38,14 @@ export function activityList(map, activities) {
     selected?.setAttribute('aria-pressed', 'false');
     selected = null;
   }
-  function select(button, route) {
+  function select(button, route, saved) {
     const toggle = selected === button;
     clear();
     if (toggle) return;
     selected = button;
     button.setAttribute('aria-pressed','true');
     const options = {renderer, pane:'selection', interactive:false};
-    for (const [color, weight] of [['white',8], ['#ff0000',4]]) {
+    for (const [color, weight] of [['white',8], [saved ? '#79ff86' : '#ff0000',4]]) {
       L.polyline(route.getLatLngs(), {...options, color, weight}).addTo(highlight);
     }
     const narrow = map.getSize().x <= 640;
@@ -60,12 +60,14 @@ export function activityList(map, activities) {
   const previews = new IntersectionObserver(changes => {
     for (const {target, isIntersecting} of changes) {
       if (!isIntersecting) continue;
-      drawPreview(target, pending.get(target));
+      const item = pending.get(target);
+      if (!item) continue;
+      drawPreview(target, item.route, item.saved);
       previews.unobserve(target);
       pending.delete(target);
     }
   }, {root:entries, rootMargin:'120px'});
-  const rows = activities.map(({route, title, type, timestamp, meters, seconds}) => {
+  function makeRow({route, title, type, timestamp, meters, seconds, index}, saved) {
     const button = document.createElement('button');
     const name = document.createElement('b');
     name.textContent = title;
@@ -74,7 +76,7 @@ export function activityList(map, activities) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 76;
     canvas.setAttribute('aria-hidden','true');
-    pending.set(canvas, route);
+    pending.set(canvas, {route, saved});
     previews.observe(canvas);
     button.append(canvas, name, info);
     const stats = document.createElement('small');
@@ -91,26 +93,55 @@ export function activityList(map, activities) {
     if (values.length) button.append(stats);
     button.title = title;
     button.setAttribute('aria-pressed','false');
-    button.onclick = () => select(button, route);
-    return {button, route, timestamp};
-  });
+    button.onclick = () => select(button, route, saved);
+    return {button, route, timestamp, index};
+  }
+  const activityRows = activities.map(item => makeRow(item, false));
+  const routeRows = savedRoutes.map(item => makeRow(item, true));
+  const undated = !savedRoutes.some(item => item.timestamp != null);
+  const tabs = document.querySelector('#list-tabs');
   const order = document.querySelector('#order');
+  let showingRoutes = false;
+  const orders = ['newest','newest'];
   function sortRows() {
+    const rows = showingRoutes ? routeRows : activityRows;
+    orders[Number(showingRoutes)] = order.value;
     const direction = order.value === 'newest' ? -1 : 1;
     rows.sort((a,b) => {
+      if (showingRoutes && a.timestamp == null && b.timestamp == null) return direction * (a.index - b.index);
       if (a.timestamp == null || b.timestamp == null) return (a.timestamp == null) - (b.timestamp == null);
       return direction * (a.timestamp - b.timestamp);
     });
     entries.replaceChildren(...rows.map(row => row.button));
     entries.scrollTop = 0;
   }
+  function switchList(saved) {
+    clear();
+    showingRoutes = saved;
+    panel.classList.toggle('show-routes', saved);
+    document.querySelector('#activity-tab').setAttribute('aria-pressed', !saved);
+    document.querySelector('#route-tab').setAttribute('aria-pressed', saved);
+    order.setAttribute('aria-label', saved ? 'Route order' : 'Activity order');
+    order.options[0].text = saved && undated ? 'Last exported' : 'Newest first';
+    order.options[1].text = saved && undated ? 'First exported' : 'Oldest first';
+    order.value = orders[Number(saved)];
+    sortRows();
+  }
+  document.querySelector('#activity-tab').onclick = () => switchList(false);
+  document.querySelector('#route-tab').onclick = () => switchList(true);
   order.onchange = sortRows;
   sortRows();
   map.on('click', clear);
-  return {clear, filter(routes) {
+  function filter(group, saved = false) {
+    const rows = saved ? routeRows : activityRows;
     for (const {button, route} of rows) {
-      button.hidden = !routes.hasLayer(route);
+      button.hidden = !group.hasLayer(route);
       if (button.hidden && selected === button) clear();
     }
-  }};
+  }
+  function enableRoutes(enabled) {
+    tabs.hidden = !enabled;
+    if (!enabled && showingRoutes) switchList(false);
+  }
+  return {clear, filter, enableRoutes, switchList};
 }
