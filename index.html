@@ -12,7 +12,12 @@
   #map[data-style="dark"] .leaflet-tile-pane { filter:grayscale(1) invert(1) contrast(.83) }
   #map[data-style="night"] .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) saturate(.55) brightness(.83) }
   #map[data-style="paper"] .leaflet-tile-pane { filter:grayscale(1) sepia(.4) brightness(.97) }
-  #map[data-style="blank"] { background:#101722 }
+  #map[data-style="blank"] { background:var(--backdrop,#101722) }
+  #map[data-style="blank"].transparent { background:repeating-conic-gradient(#eee 0 25%,white 0 50%) 0 0/24px 24px }
+  #export { background:#f4f6fa; padding:10px; border-radius:8px; margin-top:10px }
+  #export label:first-child { margin-top:0 }
+  #export label[hidden] { display:none }
+  #save { width:100%; margin-top:10px }
   select { font:inherit; color:inherit; padding:6px; border:1px solid #ddd; border-radius:6px; background:white }
   nav { position:absolute; z-index:1000; top:16px; left:16px; background:white; box-shadow:0 2px 12px #17243926; border-radius:12px; padding:14px 16px }
   strong { display:block; font-size:17px; margin-bottom:10px }
@@ -50,6 +55,14 @@
       <option value="blank">Routes only</option>
     </select>
   </label>
+  <section id="export" hidden>
+    <label>Background <select id="background">
+      <option value="solid">Solid color</option>
+      <option value="transparent">Transparent</option>
+    </select></label>
+    <label>Fill color <input id="fill" type="color" value="#101722"></label>
+    <button id="save">Save PNG</button>
+  </section>
   <label>Activity type
     <select id="activity-type"><option value="">All types</option></select>
   </label>
@@ -118,7 +131,44 @@
     maxNativeZoom:19, maxZoom:20, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   });
   const basemap = document.querySelector('#basemap');
+  const background = document.querySelector('#background');
+  const fill = document.querySelector('#fill');
+  const save = document.querySelector('#save');
+  const container = map.getContainer();
+  function applyBackground() {
+    const transparent = background.value === 'transparent';
+    fill.parentElement.hidden = transparent;
+    container.classList.toggle('transparent', transparent);
+    container.style.setProperty('--backdrop', fill.value);
+  }
+  background.onchange = fill.oninput = applyBackground;
+  applyBackground();
+  save.onclick = () => {
+    // Leaflet pads the canvas beyond the viewport and shifts it during pans.
+    const source = map.getPanes().overlayPane.querySelector('canvas');
+    const layer = source.getBoundingClientRect();
+    const view = container.getBoundingClientRect();
+    const scale = source.width / layer.width;
+    const image = document.createElement('canvas');
+    image.width = Math.round(view.width * scale);
+    image.height = Math.round(view.height * scale);
+    const ctx = image.getContext('2d');
+    if (background.value === 'solid') {
+      ctx.fillStyle = fill.value;
+      ctx.fillRect(0, 0, image.width, image.height);
+    }
+    ctx.drawImage(source, Math.round((layer.left - view.left) * scale), Math.round((layer.top - view.top) * scale));
+    image.toBlob(blob => {
+      if (!blob) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'zheatmap.png';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }, 'image/png');
+  };
   function applyBasemap() {
+    document.querySelector('#export').hidden = basemap.value !== 'blank';
     map.getContainer().dataset.style = basemap.value;
     if (basemap.value === 'blank') tiles.remove();
     else tiles.addTo(map);
@@ -158,7 +208,7 @@
     if (invalid) count.textContent = 'End is before start';
     else showCount(n);
     animate.disabled = !dated.some(a => routes.hasLayer(a.route));
-    local.disabled = all.disabled = !n;
+    save.disabled = local.disabled = all.disabled = !n;
   }
   function resetPlayback() {
     if (timer === null) return;
