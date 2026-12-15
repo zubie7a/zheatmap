@@ -16,7 +16,7 @@
   select { font:inherit; color:inherit; padding:6px; border:1px solid #ddd; border-radius:6px; background:white }
   nav { position:absolute; z-index:1000; top:16px; left:16px; background:white; box-shadow:0 2px 12px #17243926; border-radius:12px; padding:14px 16px }
   strong { display:block; font-size:17px; margin-bottom:10px }
-  strong::before { content:''; display:inline-block; width:20px; height:4px; background:var(--line,#f45116); margin:0 8px 4px 0; border-radius:4px }
+  strong::before { content:''; display:inline-block; width:20px; height:4px; background:var(--line,#0038a8); margin:0 8px 4px 0; border-radius:4px }
   nav { max-height:calc(100dvh - 60px); overflow:auto }
   details { margin-top:12px; border-top:1px solid #e5e7eb }
   summary { cursor:pointer; padding-top:10px; font-weight:600 }
@@ -53,11 +53,11 @@
   </details>
   <details id="style">
     <summary>Line style</summary>
-    <label>Color <input id="color" type="color" value="#f45116"></label>
-    <label for="transparency">Transparency <output id="percent">38%</output></label>
-    <input id="transparency" type="range" min="0" max="100" value="38">
-    <label for="width">Thickness <output id="pixels">2.5 px</output></label>
-    <input id="width" type="range" min="0.5" max="12" step="0.5" value="2.5">
+    <label>Color <input id="color" type="color" value="#0038a8"></label>
+    <label for="transparency">Transparency <output id="percent">0%</output></label>
+    <input id="transparency" type="range" min="0" max="100" value="0">
+    <label for="width">Thickness <output id="pixels">1 px</output></label>
+    <input id="width" type="range" min="0.5" max="12" step="0.5" value="1">
     <button id="reset">Reset style</button>
   </details>
 </nav>
