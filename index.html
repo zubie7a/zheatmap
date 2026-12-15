@@ -3,6 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>zheatmap · Your activity map</title>
+<script>
+  let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  try {
+    const saved = localStorage.getItem('zheatmap.theme');
+    if (saved) dark = saved === 'dark';
+  } catch { /* Storage is optional. */ }
+  document.documentElement.classList.toggle('dark', dark);
+</script>
 <style>
   body { margin:0; font:14px system-ui,sans-serif; color:#192230 }
   #map { height:100vh; height:100dvh }
@@ -69,14 +77,49 @@
   #history ~ nav { max-height:calc(100dvh - 124px) }
   #history[open] ~ nav { max-height:calc(100dvh - 170px - min(29dvh,240px)) }
   @media(max-width:640px) { nav { max-height:30dvh !important } }
+  .theme { display:flex; width:fit-content; padding:3px; gap:2px; background:#dce5f3; border-radius:10px }
+  #welcome .theme { margin:0 auto 20px }
+  .dark .theme { background:#1b2535; color:#bdcde4 }
+  .theme button { display:flex; align-items:center; justify-content:center; gap:6px; border:0; background:transparent; color:inherit; padding:8px 14px; font-weight:600 }
+  .theme button:hover { background:#ffffff55 }
+  .dark .theme button:hover { background:#ffffff16 }
+  .theme button[aria-pressed=true] { background:white; color:#0038a8; box-shadow:0 1px 4px #17243930 }
+  .dark .theme button[aria-pressed=true] { background:#93bdff; color:#101c32 }
+  .theme span { font-size:18px; line-height:1 }
+  nav .theme button { padding:6px 9px; font-size:0; gap:0 }
+  nav header { display:flex; align-items:center; justify-content:space-between; gap:14px }
+  #brand { margin:0 }
+  .dark { color-scheme:dark; background:#101722 }
+  .dark body { color:#edf3ff }
+  .dark #welcome { background:#101722 }
+  .dark :is(nav,#history,#playhead,#drop) { background:#1b2535; border-color:#475d79 }
+  .dark :is(button:not([data-theme]),input,select,#order,#export) { color:#edf3ff; background-color:#263448; border-color:#43536a; accent-color:#8fbaff }
+  .dark :is(details,#entries button) { border-color:#35445a }
+  .dark :is(#welcome p,#welcome small,#entries small,output) { color:#b6c6de }
+  .dark :is(#welcome a,#map .leaflet-control-attribution a) { color:#9bc4ff }
+  .dark #drop svg { stroke:#93bdff }
+  .dark #drop.active { background:#203e66; border-color:#93bdff }
+  .dark :is(#animate,#chooseZip) { background:#225bcc; border-color:#4477dd }
+  .dark #entries button { background:#1b2535 }
+  .dark #entries canvas { background:#111b29 }
+  .dark :is(button:not([data-theme]):hover,#entries button:hover,#map .leaflet-bar a:hover) { background:#344963 }
+  .dark #entries button[aria-pressed=true] { background:#522a35 }
+  .dark #map :is(.leaflet-bar a,.leaflet-control-attribution) { background:#1b2535; color:#edf3ff; border-color:#43536a }
 </style>
 <main id="welcome">
   <article>
     <h1>zheatmap</h1>
+    <div class="theme" role="group" aria-label="Color theme">
+      <button data-theme="light" title="Light mode" aria-label="Light mode"><span aria-hidden="true">☀</span>Light</button>
+      <button data-theme="dark" title="Dark mode" aria-label="Dark mode"><span aria-hidden="true">☾</span>Dark</button>
+    </div>
     <section id="drop">
-      <svg width="84" height="52" viewBox="0 0 84 52" fill="none" stroke="#0038a8" stroke-width="4" aria-hidden="true">
-        <path d="M12 40C35 40 12 12 36 12S48 40 64 40Q78 40 74 12"/>
-        <circle cx="10" cy="40" r="6" fill="white"/><circle cx="74" cy="10" r="6" fill="#0038a8"/>
+      <svg width="84" height="64" viewBox="0 0 84 64" fill="none" stroke="#0038a8" stroke-width="4" aria-hidden="true">
+        <g transform="rotate(-8 42 32)">
+          <path d="M16 13 Q32 10 57 13 C70 15 67 21 56 26 L28 38 C17 43 14 49 27 51 Q52 54 68 51"/>
+          <circle cx="16" cy="13" r="6" fill="white"/>
+          <circle cx="68" cy="51" r="6" fill="#0038a8"/>
+        </g>
       </svg>
       <h2>Drop your Strava export here</h2>
       <p>Use the original ZIP or the extracted folder containing <b>activities.csv</b> and <b>activities/</b>.</p>
@@ -103,7 +146,7 @@
   <button disabled id="local" title="Find the largest group of activity starts within 5 km of a starting point">Most active area</button>
   <div id="entries"></div>
 </details>
-<nav hidden><strong id="brand">zheatmap</strong>
+<nav hidden><header><strong id="brand">zheatmap</strong></header>
   <label>Basemap
     <select id="basemap">
       <option value="standard">Standard</option>
@@ -154,6 +197,17 @@
   import { activityList } from './activity-list.js';
   import 'leaflet/dist/leaflet.css';
   import { setupImport } from './import.js';
+  const theme = document.querySelector('.theme');
+  const themeButtons = theme.querySelectorAll('button');
+  function applyTheme(value) {
+    document.documentElement.classList.toggle('dark', value === 'dark');
+    for (const button of themeButtons) button.setAttribute('aria-pressed', button.dataset.theme === value);
+  }
+  applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+  for (const button of themeButtons) button.onclick = () => {
+    applyTheme(button.dataset.theme);
+    try { localStorage.setItem('zheatmap.theme', button.dataset.theme); } catch { /* Session only. */ }
+  };
   const count = document.querySelector('#count');
   const panel = document.querySelector('#style');
   const color = document.querySelector('#color');
@@ -178,6 +232,7 @@
     }
   });
   setupImport(data => {
+    document.querySelector('nav header').append(theme);
     document.querySelector('#welcome').hidden = true;
     document.querySelector('#map').hidden = false;
     document.querySelector('nav').hidden = false;
