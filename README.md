@@ -59,6 +59,12 @@ Under **Routes only**, select **Solid color** and pick a background for your PNG
 
 [06]: images/06_Background_Color.png "Routes on a custom dark background"
 
+If you select "Transparent" and press Save PNG, then the image will be saved with transparency.
+
+![Routes on a transparent background][08]
+
+[08]: images/08_Transparent.png "Routes on a transparent background"
+
 ### Replay your activity history
 
 Open **Date range** and select **Animate** to watch routes appear in chronological order. Leave both dates blank to replay your entire history, or choose a shorter period and an activity type. **Reset** returns to the full selection.
