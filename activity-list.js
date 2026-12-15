@@ -38,15 +38,20 @@ export function activityList(map, activities, savedRoutes) {
     selected?.setAttribute('aria-pressed', 'false');
     selected = null;
   }
-  function select(button, route, saved) {
+  function select(button, route, saved, fromMap = false) {
     const toggle = selected === button;
     clear();
-    if (toggle) return;
+    if (toggle && !fromMap) return;
     selected = button;
     button.setAttribute('aria-pressed','true');
     const options = {renderer, pane:'selection', interactive:false};
     for (const [color, weight] of [['white',8], [saved ? '#79ff86' : '#ff0000',4]]) {
       L.polyline(route.getLatLngs(), {...options, color, weight}).addTo(highlight);
+    }
+    if (fromMap) {
+      panel.open = true;
+      button.scrollIntoView({block:'center', inline:'nearest'});
+      return;
     }
     const narrow = map.getSize().x <= 640;
     const left = Math.max(panel.offsetWidth, controls.offsetWidth) + 40;
@@ -94,7 +99,7 @@ export function activityList(map, activities, savedRoutes) {
     button.title = title;
     button.setAttribute('aria-pressed','false');
     button.onclick = () => select(button, route, saved);
-    return {button, route, timestamp, index};
+    return {button, route, timestamp, index, saved};
   }
   const activityRows = activities.map(item => makeRow(item, false));
   const routeRows = savedRoutes.map(item => makeRow(item, true));
@@ -131,7 +136,27 @@ export function activityList(map, activities, savedRoutes) {
   document.querySelector('#route-tab').onclick = () => switchList(true);
   order.onchange = sortRows;
   sortRows();
-  map.on('click', clear);
+  map.on('click', ({layerPoint, originalEvent}) => {
+    const tolerance = originalEvent?.pointerType === 'touch' ? 10 : 5;
+    let nearest;
+    let distance = Infinity;
+    // Prefer the current tab when an activity and a saved route coincide.
+    const groups = showingRoutes ? [routeRows, activityRows] : [activityRows, routeRows];
+    for (const rows of groups) {
+      for (const row of rows) {
+        const {route} = row;
+        if (!map.hasLayer(route) || !route.options.opacity) continue;
+        const point = route.closestLayerPoint(layerPoint);
+        if (point && point.distance < distance && point.distance <= tolerance + route.options.weight / 2) {
+          nearest = row;
+          distance = point.distance;
+        }
+      }
+    }
+    if (!nearest) return clear();
+    if (nearest.saved !== showingRoutes) switchList(nearest.saved);
+    select(nearest.button, nearest.route, nearest.saved, true);
+  });
   function filter(group, saved = false) {
     const rows = saved ? routeRows : activityRows;
     for (const {button, route} of rows) {
