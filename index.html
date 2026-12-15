@@ -25,7 +25,12 @@
   input { cursor:pointer; accent-color:#34445c }
   input[type=range] { width:100%; margin:6px 0; display:block }
   input[type=color] { padding:1px; background:white; border:1px solid #ddd; border-radius:6px }
-  #reset, #clear { margin-top:8px; width:100% }
+  #reset { margin-top:8px; width:100% }
+  .date-actions { display:flex; gap:8px; margin-top:10px }
+  .date-actions button { flex:1 }
+  #animate { background:#0038a8; color:white; border-color:transparent }
+  #animate:disabled { opacity:.5; cursor:default }
+  #playhead { position:fixed; bottom:32px; left:50%; transform:translateX(-50%); pointer-events:none; background:white; padding:10px 18px; border-radius:12px; text-align:center; box-shadow:0 2px 12px #17243926; font-variant-numeric:tabular-nums }
   input[type=date] { font:inherit; padding:5px; border:1px solid #ddd; border-radius:6px }
   button { cursor:pointer; border:1px solid #ddd; background:white; padding:7px 10px; border-radius:6px; font:inherit }
   button:hover { background:#fff1ea }
@@ -49,7 +54,11 @@
     <summary>Date range</summary>
     <label>Start <input type="date" id="start"></label>
     <label>End <input type="date" id="end"></label>
-    <button id="clear">All dates</button>
+    <div class="date-actions">
+      <button id="clear">All dates</button>
+      <button id="animate" disabled>Animate</button>
+    </div>
+    <div id="playhead" hidden><time></time><br><progress max="1" aria-label="Date progress"></progress></div>
   </details>
   <details id="style">
     <summary>Line style</summary>
@@ -114,7 +123,16 @@
   const end = document.querySelector('#end');
   const local = document.querySelector('#local');
   const all = document.querySelector('#all');
+  const animate = document.querySelector('#animate');
+  const playhead = document.querySelector('#playhead');
+  const currentDate = playhead.querySelector('time');
+  const progress = playhead.querySelector('progress');
   const activities = tracks.map(({date,lines}) => ({date, route:L.polyline(lines,{interactive:false})}));
+  const dated = activities.filter(a => a.date).sort((a,b) => a.date.localeCompare(b.date));
+  let timer = null;
+  function showCount(n) {
+    count.textContent = `${n} ${n === 1 ? 'activity' : 'activities'}`;
+  }
   function filterDates() {
     const invalid = start.value && end.value && start.value > end.value;
     const unfiltered = !start.value && !end.value;
@@ -125,8 +143,55 @@
     }
     updateStyle();
     const n = routes.getLayers().length;
-    count.textContent = invalid ? 'End is before start' : `${n} ${n === 1 ? 'activity' : 'activities'}`;
+    if (invalid) count.textContent = 'End is before start';
+    else showCount(n);
+    animate.disabled = !dated.some(a => routes.hasLayer(a.route));
     local.disabled = all.disabled = !n;
+  }
+  function resetPlayback() {
+    if (timer === null) return;
+    clearInterval(timer);
+    timer = null;
+    animate.textContent = 'Animate';
+    playhead.hidden = true;
+    filterDates();
+  }
+  animate.onclick = () => {
+    if (timer !== null) return resetPlayback();
+    const selected = dated.filter(a => routes.hasLayer(a.route));
+    const first = Date.parse(start.value || selected[0].date);
+    const last = Date.parse(end.value || selected.at(-1).date);
+    const days = (last - first) / 86400000;
+    const duration = Math.min(20000, Math.max(1500, days * 150));
+    routes.clearLayers();
+    animate.textContent = 'Reset';
+    playhead.hidden = false;
+    let next = 0;
+    const began = performance.now();
+    function tick() {
+      const fraction = Math.min(1, (performance.now() - began) / duration);
+      const cutoff = new Date(first + Math.floor(days * fraction) * 86400000).toISOString().slice(0,10);
+      currentDate.textContent = cutoff;
+      progress.value = fraction;
+      while (next < selected.length && selected[next].date <= cutoff) {
+        routes.addLayer(selected[next++].route);
+      }
+      showCount(next);
+      if (fraction === 1) {
+        clearInterval(timer);
+        timer = setTimeout(resetPlayback, 500);
+      }
+    }
+    timer = setInterval(tick, 50);
+    tick();
+  };
+  // Restore the full selection before Leaflet or a control handles the action.
+  for (const type of ['pointerdown','wheel','click','keydown','input','change']) {
+    document.addEventListener(type, event => {
+      if (event.target === animate && (type === 'pointerdown' || type === 'click' ||
+          (type === 'keydown' && ['Enter',' '].includes(event.key)))) return;
+      resetPlayback();
+    }, {capture:true, passive:true});
   }
   function localView() {
     const starts = routes.getLayers().map(route => route.getLatLngs()[0][0]);
