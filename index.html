@@ -53,6 +53,7 @@
   #restart { margin-top:12px; width:100% }
   #history { position:absolute; z-index:1000; bottom:24px; left:16px; width:min(278px, 100vw - 32px); background:white; border:0; border-radius:12px; box-shadow:0 2px 12px #17243926; overflow:hidden }
   #history summary { padding:12px 16px }
+  #local { margin:0 12px 10px; width:calc(100% - 24px) }
   #order { position:absolute; top:6px; right:12px; font-size:12px; padding:4px; color:#36534a }
   #entries { max-height:min(29dvh,240px); overflow:auto; overscroll-behavior:contain }
   #entries:not(:has(button:not([hidden])))::before { content:'No matching activities'; display:block; padding:12px 16px }
@@ -66,7 +67,7 @@
   #entries [aria-pressed=true] { background:#ffe5e5; box-shadow:inset 4px 0 #ff0000 }
   #entries [aria-pressed=true] canvas { background:white }
   #history ~ nav { max-height:calc(100dvh - 124px) }
-  #history[open] ~ nav { max-height:calc(100dvh - 124px - min(29dvh,240px)) }
+  #history[open] ~ nav { max-height:calc(100dvh - 170px - min(29dvh,240px)) }
   @media(max-width:640px) { nav { max-height:30dvh !important } }
 </style>
 <main id="welcome">
@@ -94,16 +95,15 @@
 </main>
 <div id="map" hidden></div>
 <details id="history" hidden open>
-  <summary>Activities</summary>
+  <summary id="count">Activities</summary>
   <select id="order" aria-label="Activity order">
     <option value="newest">Newest first</option>
     <option value="oldest">Oldest first</option>
   </select>
+  <button disabled id="local" title="Find the largest group of activity starts within 5 km of a starting point">Most active area</button>
   <div id="entries"></div>
 </details>
-<nav hidden><strong id="count">Loading activities…</strong>
-  <button disabled id="local">Most active area</button>
-  <button disabled id="all">Show all</button>
+<nav hidden><strong id="brand">zheatmap</strong>
   <label>Basemap
     <select id="basemap">
       <option value="standard">Standard</option>
@@ -161,7 +161,7 @@
   const thickness = document.querySelector('#width');
   const routes = L.featureGroup();
   function updateStyle() {
-    count.style.setProperty('--line', color.value);
+    document.querySelector('#brand').style.setProperty('--line', color.value);
     document.querySelector('#percent').value = `${transparency.value}%`;
     document.querySelector('#pixels').value = `${thickness.value} px`;
     routes.setStyle({color:color.value, opacity:1-transparency.valueAsNumber/100, weight:thickness.valueAsNumber});
@@ -252,7 +252,6 @@
   const start = document.querySelector('#start');
   const end = document.querySelector('#end');
   const local = document.querySelector('#local');
-  const all = document.querySelector('#all');
   const animate = document.querySelector('#animate');
   const playhead = document.querySelector('#playhead');
   const currentDate = playhead.querySelector('time');
@@ -285,7 +284,7 @@
     if (invalid) count.textContent = 'End is before start';
     else showCount(n);
     animate.disabled = !dated.some(a => routes.hasLayer(a.route));
-    saveSvg.disabled = save.disabled = local.disabled = all.disabled = !n;
+    saveSvg.disabled = save.disabled = local.disabled = !n;
   }
   function resetPlayback() {
     if (timer === null) return;
@@ -349,7 +348,6 @@
   else localView();
   routes.addTo(map);
   local.onclick = localView;
-  all.onclick = () => map.fitBounds(routes.getBounds(),{paddingTopLeft:[30,120],paddingBottomRight:[30,30]});
   }
 </script>
 </html>
