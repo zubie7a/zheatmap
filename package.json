@@ -1,9 +1,16 @@
 {
+  "scripts": {
+    "dev": "vite --port 8743",
+    "build": "vite build --base ./",
+    "preview": "vite preview --port 8743"
+  },
   "dependencies": {
     "@garmin/fitsdk": "^21.223.0",
     "@turf/simplify": "^7.5.1",
+    "@zip.js/zip.js": "^2.27.0",
     "csv-parse": "^7.0.3",
     "fast-xml-parser": "^5.12.1",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "vite": "^8.4.3"
   }
 }

@@ -2,8 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My activity map</title>
-<link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
+<title>zheatmap · Your activity map</title>
 <style>
   body { margin:0; font:14px system-ui,sans-serif; color:#192230 }
   #map { height:100vh; height:100dvh }
@@ -39,9 +38,42 @@
   input[type=date] { font:inherit; padding:5px; border:1px solid #ddd; border-radius:6px }
   button { cursor:pointer; border:1px solid #ddd; background:white; padding:7px 10px; border-radius:6px; font:inherit }
   button:hover { background:#fff1ea }
+  #welcome { min-height:100dvh; display:grid; place-items:center; background:#eff4fc; padding:20px; box-sizing:border-box }
+  #welcome[hidden] { display:none }
+  #welcome article { width:min(460px,100%); text-align:center }
+  #welcome h1 { font-size:36px; letter-spacing:-1.6px; margin:0 0 20px }
+  #drop { padding:32px 16px; border-radius:22px; border:2px dashed #9ab0d6; background:white; box-shadow:0 8px 32px #0038a80b }
+  #drop.active { background:#dbe8ff; border-color:#0038a8 }
+  #drop h2 { font-size:21px; margin:16px 0 6px }
+  #welcome p { line-height:1.55; color:#526581; margin:8px auto 18px }
+  #drop button { padding:10px 16px; margin:4px; font-weight:600 }
+  #chooseZip { background:#0038a8; color:white; border-color:#0038a8 }
+  #welcome small { display:block; margin:20px auto 0; line-height:1.6; color:#526581 }
+  #status:not(:empty) { margin-top:16px; font-weight:600 }
+  #restart { margin-top:12px; width:100% }
 </style>
-<div id="map"></div>
-<nav><strong id="count">Loading activities…</strong>
+<main id="welcome">
+  <article>
+    <h1>zheatmap</h1>
+    <section id="drop">
+      <svg width="84" height="52" viewBox="0 0 84 52" fill="none" stroke="#0038a8" stroke-width="4" aria-hidden="true">
+        <path d="M12 40C35 40 12 12 36 12S48 40 64 40Q78 40 74 12"/>
+        <circle cx="10" cy="40" r="6" fill="white"/><circle cx="74" cy="10" r="6" fill="#0038a8"/>
+      </svg>
+      <h2>Drop your Strava export here</h2>
+      <p>Use the original ZIP or the extracted folder containing <b>activities.csv</b> and <b>activities/</b>.</p>
+      <input type="file" id="zip" accept=".zip" hidden>
+      <input type="file" id="folder" webkitdirectory multiple hidden>
+      <button id="chooseZip">Choose ZIP</button>
+      <button id="chooseFolder">Select folder</button>
+      <div id="status" role="status"></div>
+      <button id="cancel" hidden>Cancel</button>
+    </section>
+    <small>Files are processed in this tab and never uploaded.<br>OpenStreetMap receives tile requests for the areas you view.</small>
+  </article>
+</main>
+<div id="map" hidden></div>
+<nav hidden><strong id="count">Loading activities…</strong>
   <button disabled id="local">Most active area</button>
   <button disabled id="all">Show all</button>
   <label>Basemap
@@ -85,9 +117,12 @@
     <input id="width" type="range" min="0.5" max="12" step="0.5" value="1">
     <button id="reset">Reset style</button>
   </details>
+  <button id="restart">Open another export</button>
 </nav>
-<script src="node_modules/leaflet/dist/leaflet.js"></script>
 <script type="module">
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+  import { setupImport } from './import.js';
   const count = document.querySelector('#count');
   const panel = document.querySelector('#style');
   const color = document.querySelector('#color');
@@ -111,15 +146,13 @@
       panel.querySelector('summary').focus();
     }
   });
-  const data = await fetch('/api/tracks').then(response => {
-    if (!response.ok) throw new Error(response.statusText);
-    return response.json();
-  }).catch(() => null);
-  if (!data?.tracks.length) {
-    count.textContent = data ? 'No GPS tracks found' : 'Open http://127.0.0.1:8743/ with the server running';
-  } else {
+  setupImport(data => {
+    document.querySelector('#welcome').hidden = true;
+    document.querySelector('#map').hidden = false;
+    document.querySelector('nav').hidden = false;
     draw(data);
-  }
+  });
+  document.querySelector('#restart').onclick = () => location.reload();
 
   function draw({tracks, types}) {
   const map = L.map('map',{

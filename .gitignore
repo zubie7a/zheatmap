@@ -8,3 +8,5 @@ routes/
 *.gpx
 *.gz
 tracks.js
+dist/
+*.zip
