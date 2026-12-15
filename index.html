@@ -7,6 +7,13 @@
 <style>
   body { margin:0; font:14px system-ui,sans-serif; color:#192230 }
   #map { height:100vh; height:100dvh }
+  #map[data-style="light"] .leaflet-tile-pane { filter:grayscale(1) contrast(.55) brightness(1.29) }
+  #map[data-style="muted"] .leaflet-tile-pane { filter:saturate(.35) }
+  #map[data-style="dark"] .leaflet-tile-pane { filter:grayscale(1) invert(1) contrast(.83) }
+  #map[data-style="night"] .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) saturate(.55) brightness(.83) }
+  #map[data-style="paper"] .leaflet-tile-pane { filter:grayscale(1) sepia(.4) brightness(.97) }
+  #map[data-style="blank"] { background:#101722 }
+  select { font:inherit; color:inherit; padding:6px; border:1px solid #ddd; border-radius:6px; background:white }
   nav { position:absolute; z-index:1000; top:16px; left:16px; background:white; box-shadow:0 2px 12px #17243926; border-radius:12px; padding:14px 16px }
   strong { display:block; font-size:17px; margin-bottom:10px }
   strong::before { content:''; display:inline-block; width:20px; height:4px; background:var(--line,#f45116); margin:0 8px 4px 0; border-radius:4px }
@@ -26,6 +33,17 @@
 <nav><strong id="count">Loading activities…</strong>
   <button disabled id="local">Most active area</button>
   <button disabled id="all">Show all</button>
+  <label>Basemap
+    <select id="basemap">
+      <option value="standard">Standard</option>
+      <option value="muted">Muted</option>
+      <option value="light">Light gray</option>
+      <option value="dark">Charcoal</option>
+      <option value="night">Night color</option>
+      <option value="paper">Warm paper</option>
+      <option value="blank">Routes only</option>
+    </select>
+  </label>
   <details open>
     <summary>Line style</summary>
     <label>Color <input id="color" type="color" value="#f45116"></label>
@@ -74,9 +92,17 @@
   function draw(tracks) {
   const map = L.map('map',{preferCanvas:true,zoomControl:false});
   L.control.zoom({position:'topright'}).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxNativeZoom:19, maxZoom:20, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map);
+  });
+  const basemap = document.querySelector('#basemap');
+  function applyBasemap() {
+    map.getContainer().dataset.style = basemap.value;
+    if (basemap.value === 'blank') tiles.remove();
+    else tiles.addTo(map);
+  }
+  basemap.onchange = applyBasemap;
+  applyBasemap();
   const bounds = L.latLngBounds([]);
   const starts = tracks.map(lines => L.latLng(lines[0][0]));
   const clusters = starts.map(center => starts.filter(p => center.distanceTo(p)<5000));
