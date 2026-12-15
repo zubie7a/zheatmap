@@ -42,32 +42,36 @@ async function readLines(name, blob) {
   return {date, timestamp:date ? start.getTime() : null, lines};
 }
 
-async function activityTypes(entry) {
-  const types = new Map();
-  if (!entry) return types;
+async function activityMetadata(entry) {
+  const metadata = new Map();
+  if (!entry) return metadata;
   try {
     const csv = await (await entry.read()).text();
     for (const row of parseCsv(csv, {columns:true, bom:true, skip_empty_lines:true})) {
       const type = row['Activity Type']?.trim();
-      if (type && row.Filename) types.set(row.Filename.split('/').pop(), type);
+      // csv-parse keeps the last duplicate Distance column, in meters.
+      if (row.Filename) metadata.set(row.Filename.split('/').pop(), {
+        type, title:row['Activity Name']?.trim(),
+        meters:Number.parseFloat(row.Distance), seconds:Number.parseFloat(row['Elapsed Time'])
+      });
     }
   } catch (error) {
     console.warn('Cannot read activity types:', error.message);
   }
-  return types;
+  return metadata;
 }
 
 async function scan(entries) {
   const files = entries.filter(e => /(?:^|\/)activities\/[^/]+\.(fit|gpx)(\.gz)?$/i.test(e.path));
   if (!files.length) throw new Error('No GPX or FIT files found. Choose the export containing the activities folder.');
-  const types = await activityTypes(entries.find(e => /(?:^|\/)activities\.csv$/i.test(e.path)));
+  const metadata = await activityMetadata(entries.find(e => /(?:^|\/)activities\.csv$/i.test(e.path)));
   const tracks = [];
   for (const [index, entry] of files.entries()) {
     const name = entry.path.split('/').pop();
     try {
-      const type = types.get(name) || 'Unclassified';
+      const info = metadata.get(name);
       const track = await readLines(name, await entry.read());
-      if (track.lines.length) tracks.push({...track, type});
+      if (track.lines.length) tracks.push({...track, ...info, type:info?.type || 'Unclassified', title:info?.title || name});
     } catch (error) {
       console.warn(name, error.message);
     }
