@@ -5,6 +5,10 @@
 
 Map your walks, rides, and runs on one canvas. See which streets you return to, replay years of activity, or turn your routes into artwork for a pen plotter.
 
+![Entire Map Visualization][00]
+
+[00]: images/00_Entire_Map.png "Entire Map Visualization"
+
 [Open zheatmap](https://zubie7a.github.io/zheatmap/)
 
 ### Import your Strava export
