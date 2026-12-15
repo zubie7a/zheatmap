@@ -51,6 +51,14 @@ Browse the activity list by date. Each entry shows a route preview, name, type, 
 
 [05]: images/05_Route_Selection.png "A selected activity highlighted among nearby routes"
 
+### Compare saved routes with recorded activities
+
+If your export includes a `routes/` folder, turn on **Display routes** to see your planned routes alongside the paths you actually took. Open the **Routes** tab to search by name, sort the list, or select a route to zoom in and highlight it in light green. Under **Line style**, you can adjust the color, thickness, and transparency of routes and activities separately.
+
+![Saved routes and recorded activities displayed together on the map][09]
+
+[09]: images/09_Routes_And_Activities.png "Saved routes alongside recorded activities"
+
 ### Choose a background color
 
 Under **Routes only**, select **Solid color** and pick a background for your PNG. Try thin, pale lines over a dark fill to bring out the shape of the street network.
