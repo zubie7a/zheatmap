@@ -61,7 +61,9 @@
   #restart { margin-top:12px; width:100% }
   #history { position:absolute; z-index:1000; bottom:24px; left:16px; width:min(278px, 100vw - 32px); background:white; border:0; border-radius:12px; box-shadow:0 2px 12px #17243926; overflow:hidden }
   #history summary { padding:12px 16px }
-  #local { margin:0 12px 10px; width:calc(100% - 24px) }
+  #local, #activity-search { margin:0 12px 10px; width:calc(100% - 24px) }
+  #activity-search { box-sizing:border-box; cursor:text; font:inherit; padding:7px 10px; border:1px solid #ddd; border-radius:6px }
+  .dark #activity-search { border-color:#43536a }
   #order { position:absolute; top:6px; right:12px; font-size:12px; padding:4px; color:#36534a }
   #entries { max-height:min(29dvh,240px); overflow:auto; overscroll-behavior:contain }
   #entries:not(:has(button:not([hidden])))::before { content:'No matching activities'; display:block; padding:12px 16px }
@@ -75,7 +77,7 @@
   #entries [aria-pressed=true] { background:#ffe5e5; box-shadow:inset 4px 0 #ff0000 }
   #entries [aria-pressed=true] canvas { background:white }
   #history ~ nav { max-height:calc(100dvh - 124px) }
-  #history[open] ~ nav { max-height:calc(100dvh - 170px - min(29dvh,240px)) }
+  #history[open] ~ nav { max-height:calc(100dvh - 215px - min(29dvh,240px)) }
   @media(max-width:640px) { nav { max-height:30dvh !important } }
   .theme { display:flex; width:fit-content; padding:3px; gap:2px; background:#dce5f3; border-radius:10px }
   #welcome .theme { margin:0 auto 20px }
@@ -143,6 +145,7 @@
     <option value="newest">Newest first</option>
     <option value="oldest">Oldest first</option>
   </select>
+  <input id="activity-search" type="search" placeholder="Search by activity name" aria-label="Search by activity name">
   <button disabled id="local" title="Find the largest group of activity starts within 5 km of a starting point">Most active area</button>
   <div id="entries"></div>
 </details>
@@ -312,6 +315,7 @@
   const currentDate = playhead.querySelector('time');
   const progress = playhead.querySelector('progress');
   const activityType = document.querySelector('#activity-type');
+  const search = document.querySelector('#activity-search');
   const mapped = new Set(tracks.map(track => track.type));
   for (const type of types) {
     if (mapped.has(type)) activityType.add(new Option(type, type));
@@ -327,9 +331,11 @@
   function applyFilters() {
     const invalid = start.value && end.value && start.value > end.value;
     const unfiltered = !start.value && !end.value;
-    for (const {date,route,type} of activities) {
+    const query = search.value.trim().toLowerCase();
+    for (const {date,route,type,title} of activities) {
       const inRange = unfiltered || (date && date >= start.value && (!end.value || date <= end.value));
-      const visible = inRange && (!activityType.value || activityType.value === type);
+      const visible = inRange && (!activityType.value || activityType.value === type)
+        && (!query || title.toLowerCase().includes(query));
       if (visible) routes.addLayer(route);
       else routes.removeLayer(route);
     }
@@ -394,6 +400,10 @@
     map.setView(L.latLngBounds(main).getCenter(), 12);
   }
   activityType.onchange = start.oninput = end.oninput = applyFilters;
+  search.oninput = () => {
+    applyFilters();
+    document.querySelector('#entries').scrollTop = 0;
+  };
   document.querySelector('#clear').onclick = () => {
     start.value = end.value = '';
     applyFilters();
