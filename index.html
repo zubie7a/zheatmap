@@ -16,7 +16,7 @@
   #export { background:#f4f6fa; padding:10px; border-radius:8px; margin-top:10px }
   #export label:first-child { margin-top:0 }
   #export label[hidden] { display:none }
-  #save { width:100%; margin-top:10px }
+  #save, #save-svg { width:100%; margin-top:10px }
   select { font:inherit; color:inherit; padding:6px; border:1px solid #ddd; border-radius:6px; background:white }
   nav { position:absolute; z-index:1000; top:16px; left:16px; background:white; box-shadow:0 2px 12px #17243926; border-radius:12px; padding:14px 16px }
   strong { display:block; font-size:17px; margin-bottom:10px }
@@ -117,10 +117,12 @@
     <input id="width" type="range" min="0.5" max="12" step="0.5" value="1">
     <button id="reset">Reset style</button>
   </details>
+  <button id="save-svg">Save routes as SVG</button>
   <button id="restart">Open another export</button>
 </nav>
 <script type="module">
   import L from 'leaflet';
+  import { routeSvg } from './svg.js';
   import 'leaflet/dist/leaflet.css';
   import { setupImport } from './import.js';
   const count = document.querySelector('#count');
@@ -167,6 +169,19 @@
   const background = document.querySelector('#background');
   const fill = document.querySelector('#fill');
   const save = document.querySelector('#save');
+  const saveSvg = document.querySelector('#save-svg');
+  function download(blob, filename) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  saveSvg.onclick = () => {
+    const svg = routeSvg(map, routes);
+    if (!svg) return alert('No visible routes. Adjust the map or line opacity and try again.');
+    download(new Blob([svg], {type:'image/svg+xml'}), 'zheatmap.svg');
+  };
   const container = map.getContainer();
   function applyBackground() {
     const transparent = background.value === 'transparent';
@@ -192,12 +207,7 @@
     }
     ctx.drawImage(source, Math.round((layer.left - view.left) * scale), Math.round((layer.top - view.top) * scale));
     image.toBlob(blob => {
-      if (!blob) return;
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = 'zheatmap.png';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      if (blob) download(blob, 'zheatmap.png');
     }, 'image/png');
   };
   function applyBasemap() {
@@ -241,7 +251,7 @@
     if (invalid) count.textContent = 'End is before start';
     else showCount(n);
     animate.disabled = !dated.some(a => routes.hasLayer(a.route));
-    save.disabled = local.disabled = all.disabled = !n;
+    saveSvg.disabled = save.disabled = local.disabled = all.disabled = !n;
   }
   function resetPlayback() {
     if (timer === null) return;
@@ -283,7 +293,7 @@
   // Restore the full selection before Leaflet or a control handles the action.
   for (const type of ['pointerdown','wheel','click','keydown','input','change']) {
     document.addEventListener(type, event => {
-      if (event.target === animate && (type === 'pointerdown' || type === 'click' ||
+      if ((event.target === animate || event.target === saveSvg) && (type === 'pointerdown' || type === 'click' ||
           (type === 'keydown' && ['Enter',' '].includes(event.key)))) return;
       resetPlayback();
     }, {capture:true, passive:true});
