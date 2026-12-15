@@ -178,7 +178,9 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }
   saveSvg.onclick = () => {
-    const svg = routeSvg(map, routes);
+    const ordered = activities.filter(a => routes.hasLayer(a.route))
+      .sort((a,b) => (a.timestamp ?? Infinity) - (b.timestamp ?? Infinity));
+    const svg = routeSvg(map, ordered.map(a => a.route));
     if (!svg) return alert('No visible routes. Adjust the map or line opacity and try again.');
     download(new Blob([svg], {type:'image/svg+xml'}), 'zheatmap.svg');
   };
@@ -231,7 +233,7 @@
   for (const type of types) {
     if (mapped.has(type)) activityType.add(new Option(type, type));
   }
-  const activities = tracks.map(({date,lines,type}) => ({date, type, route:L.polyline(lines,{interactive:false})}));
+  const activities = tracks.map(({date,timestamp,lines,type}) => ({date, timestamp, type, route:L.polyline(lines,{interactive:false})}));
   const dated = activities.filter(a => a.date).sort((a,b) => a.date.localeCompare(b.date));
   let timer = null;
   function showCount(n) {

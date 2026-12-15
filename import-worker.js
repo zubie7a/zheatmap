@@ -39,7 +39,7 @@ async function readLines(name, blob) {
   }
   const start = new Date(time);
   const date = Number.isFinite(start.getTime()) ? start.toLocaleDateString('sv-SE') : null;
-  return {date, lines};
+  return {date, timestamp:date ? start.getTime() : null, lines};
 }
 
 async function activityTypes(entry) {

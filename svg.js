@@ -4,7 +4,7 @@ export function routeSvg(map, routes) {
   const size = map.getSize();
   const bounds = L.bounds([0, 0], size);
   const paths = [];
-  routes.eachLayer(route => {
+  routes.forEach(route => {
     const {color, weight, opacity} = route.options;
     if (!opacity) return;
     const commands = [];
