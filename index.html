@@ -25,7 +25,8 @@
   input { cursor:pointer; accent-color:#34445c }
   input[type=range] { width:100%; margin:6px 0; display:block }
   input[type=color] { padding:1px; background:white; border:1px solid #ddd; border-radius:6px }
-  #reset { margin-top:8px; width:100% }
+  #reset, #clear { margin-top:8px; width:100% }
+  input[type=date] { font:inherit; padding:5px; border:1px solid #ddd; border-radius:6px }
   button { cursor:pointer; border:1px solid #ddd; background:white; padding:7px 10px; border-radius:6px; font:inherit }
   button:hover { background:#fff1ea }
 </style>
@@ -44,7 +45,13 @@
       <option value="blank">Routes only</option>
     </select>
   </label>
-  <details open>
+  <details id="dates" open>
+    <summary>Date range</summary>
+    <label>Start <input type="date" id="start"></label>
+    <label>End <input type="date" id="end"></label>
+    <button id="clear">All dates</button>
+  </details>
+  <details id="style">
     <summary>Line style</summary>
     <label>Color <input id="color" type="color" value="#f45116"></label>
     <label for="transparency">Transparency <output id="percent">38%</output></label>
@@ -57,7 +64,7 @@
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
 <script type="module">
   const count = document.querySelector('#count');
-  const panel = document.querySelector('details');
+  const panel = document.querySelector('#style');
   const color = document.querySelector('#color');
   const transparency = document.querySelector('#transparency');
   const thickness = document.querySelector('#width');
@@ -103,22 +110,41 @@
   }
   basemap.onchange = applyBasemap;
   applyBasemap();
-  const bounds = L.latLngBounds([]);
-  const starts = tracks.map(lines => L.latLng(lines[0][0]));
-  const clusters = starts.map(center => starts.filter(p => center.distanceTo(p)<5000));
-  const main = clusters.sort((a,b) => b.length-a.length)[0];
-  function localView() { map.setView(L.latLngBounds(main).getCenter(), 12); }
-  localView();
-  for (const lines of tracks) {
-    const route = L.polyline(lines,{interactive:false}).addTo(routes);
-    bounds.extend(route.getBounds());
+  const start = document.querySelector('#start');
+  const end = document.querySelector('#end');
+  const local = document.querySelector('#local');
+  const all = document.querySelector('#all');
+  const activities = tracks.map(({date,lines}) => ({date, route:L.polyline(lines,{interactive:false})}));
+  function filterDates() {
+    const invalid = start.value && end.value && start.value > end.value;
+    const unfiltered = !start.value && !end.value;
+    for (const {date,route} of activities) {
+      const visible = unfiltered || (date && date >= start.value && (!end.value || date <= end.value));
+      if (visible) routes.addLayer(route);
+      else routes.removeLayer(route);
+    }
+    updateStyle();
+    const n = routes.getLayers().length;
+    count.textContent = invalid ? 'End is before start' : `${n} ${n === 1 ? 'activity' : 'activities'}`;
+    local.disabled = all.disabled = !n;
   }
-  updateStyle();
+  function localView() {
+    const starts = routes.getLayers().map(route => route.getLatLngs()[0][0]);
+    const clusters = starts.map(center => starts.filter(p => center.distanceTo(p)<5000));
+    const main = clusters.sort((a,b) => b.length-a.length)[0];
+    map.setView(L.latLngBounds(main).getCenter(), 12);
+  }
+  start.oninput = end.oninput = filterDates;
+  document.querySelector('#clear').onclick = () => {
+    start.value = end.value = '';
+    filterDates();
+  };
+  filterDates();
+  if (local.disabled) map.setView([0,0], 2);
+  else localView();
   routes.addTo(map);
-  count.textContent = `${tracks.length} activities`;
-  document.querySelectorAll('nav button').forEach(button => button.disabled = false);
-  document.querySelector('#local').onclick = localView;
-  document.querySelector('#all').onclick = () => map.fitBounds(bounds,{paddingTopLeft:[30,120],paddingBottomRight:[30,30]});
+  local.onclick = localView;
+  all.onclick = () => map.fitBounds(routes.getBounds(),{paddingTopLeft:[30,120],paddingBottomRight:[30,30]});
   }
 </script>
 </html>

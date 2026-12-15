@@ -16,27 +16,33 @@ function parse(name) {
   if (/\.gpx(\.gz)?$/i.test(name)) {
     const {gpx} = xml.parse(data);
     const points = p => [Number(p['@_lat']), Number(p['@_lon'])];
-    return [
+    const time = gpx.trk?.[0]?.trkseg?.[0]?.trkpt?.[0]?.time ?? gpx.rte?.[0]?.rtept?.[0]?.time ?? gpx.metadata?.time ?? gpx.time;
+    return {time, segments:[
       ...(gpx.trk ?? []).flatMap(t => (t.trkseg ?? []).map(s => (s.trkpt ?? []).map(points))),
       ...(gpx.rte ?? []).map(r => (r.rtept ?? []).map(points))
-    ];
+    ]};
   }
   const decoder = new Decoder(Stream.fromByteArray(data));
   const {messages, errors} = decoder.read();
   if (errors.length) console.warn(name, errors[0].message);
   const degrees = 180 / 2 ** 31;
-  return [(messages.recordMesgs || []).map(r => [r.positionLat * degrees, r.positionLong * degrees])];
+  const records = messages.recordMesgs || [];
+  const time = messages.sessionMesgs?.[0]?.startTime ?? records[0]?.timestamp;
+  return {time, segments:[records.map(r => [r.positionLat * degrees, r.positionLong * degrees])]};
 }
 
 function readLines(name) {
   const lines = [];
-  for (const segment of parse(name)) {
+  const {time, segments} = parse(name);
+  for (const segment of segments) {
     const coordinates = segment.filter(([a,b]) => Math.abs(a)<=90 && Math.abs(b)<=180 && (a || b));
     if (coordinates.length < 2) continue;
     const line = simplify({type:'LineString', coordinates}, {tolerance:0.000015});
     lines.push(line.coordinates.map(p => p.map(x => +x.toFixed(6))));
   }
-  return lines;
+  const start = new Date(time);
+  const date = Number.isFinite(start.getTime()) ? start.toLocaleDateString('sv-SE') : null;
+  return {date, lines};
 }
 
 function scan() {
@@ -48,9 +54,9 @@ function scan() {
       const stat = lstatSync(new URL(encodeURIComponent(name), dir));
       if (!stat.isFile()) continue;
       const version = `${stat.mtimeMs}:${stat.size}:${stat.ino}`;
-      if (cache.get(name)?.version !== version) cache.set(name, {version, lines:readLines(name)});
-      const {lines} = cache.get(name);
-      if (lines.length) tracks.push(lines);
+      if (cache.get(name)?.version !== version) cache.set(name, {version, track:readLines(name)});
+      const {track} = cache.get(name);
+      if (track.lines.length) tracks.push(track);
     } catch (error) {
       console.warn(name, error.message);
     }
