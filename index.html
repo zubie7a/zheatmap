@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My activity map</title>
+<link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
+<style>
+  body { margin:0; font:14px system-ui,sans-serif; color:#192230 }
+  #map { height:100vh; height:100dvh }
+  nav { position:absolute; z-index:1000; top:16px; left:16px; background:white; box-shadow:0 2px 12px #17243926; border-radius:12px; padding:14px 16px }
+  strong { display:block; font-size:17px; margin-bottom:10px }
+  strong::before { content:''; display:inline-block; width:20px; height:4px; background:#f45116; margin:0 8px 4px 0; border-radius:4px }
+  button { cursor:pointer; border:1px solid #ddd; background:white; padding:7px 10px; border-radius:6px; font:inherit }
+  button:hover { background:#fff1ea }
+</style>
+<div id="map"></div>
+<nav><strong id="count">Loading activities…</strong>
+  <button disabled id="local">Most active area</button>
+  <button disabled id="all">Show all</button>
+</nav>
+<script src="node_modules/leaflet/dist/leaflet.js"></script>
+<script type="module">
+  const count = document.querySelector('#count');
+  const tracks = await fetch('/api/tracks').then(response => {
+    if (!response.ok) throw new Error(response.statusText);
+    return response.json();
+  }).catch(() => null);
+  if (!tracks?.length) {
+    count.textContent = tracks ? 'No GPS tracks found' : 'Open http://127.0.0.1:8743/ with the server running';
+  } else {
+    draw(tracks);
+  }
+
+  function draw(tracks) {
+  const map = L.map('map',{preferCanvas:true,zoomControl:false});
+  L.control.zoom({position:'topright'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxNativeZoom:19, maxZoom:20, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  const bounds = L.latLngBounds([]);
+  const starts = tracks.map(lines => L.latLng(lines[0][0]));
+  const clusters = starts.map(center => starts.filter(p => center.distanceTo(p)<5000));
+  const main = clusters.sort((a,b) => b.length-a.length)[0];
+  function localView() { map.setView(L.latLngBounds(main).getCenter(), 12); }
+  localView();
+  for (const lines of tracks) {
+    const route = L.polyline(lines,{color:'#f45116',weight:2.5,opacity:0.62,interactive:false}).addTo(map);
+    bounds.extend(route.getBounds());
+  }
+  count.textContent = `${tracks.length} activities`;
+  document.querySelectorAll('nav button').forEach(button => button.disabled = false);
+  document.querySelector('#local').onclick = localView;
+  document.querySelector('#all').onclick = () => map.fitBounds(bounds,{paddingTopLeft:[30,120],paddingBottomRight:[30,30]});
+  }
+</script>
+</html>
