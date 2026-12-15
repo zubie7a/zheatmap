@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, lstatSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { parse as parseCsv } from 'csv-parse/sync';
 import { XMLParser } from 'fast-xml-parser';
 import { gunzipSync } from 'node:zlib';
 import { Decoder, Stream } from '@garmin/fitsdk';
@@ -45,7 +46,23 @@ function readLines(name) {
   return {date, lines};
 }
 
+function activityTypes() {
+  const types = new Map();
+  try {
+    const csv = readFileSync(new URL('../activities.csv', import.meta.url));
+    for (const row of parseCsv(csv, {columns:true, bom:true, skip_empty_lines:true})) {
+      const type = row['Activity Type']?.trim();
+      if (type && row.Filename) types.set(row.Filename.split('/').pop(), type);
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('Cannot read activity types:', error.message);
+  }
+  return types;
+}
+
 function scan() {
+  const types = activityTypes();
+  const available = new Set();
   const names = new Set(readdirSync(dir).filter(n => /\.(fit|gpx)(\.gz)?$/i.test(n)));
   for (const name of cache.keys()) if (!names.has(name)) cache.delete(name);
   const tracks = [];
@@ -53,15 +70,17 @@ function scan() {
     try {
       const stat = lstatSync(new URL(encodeURIComponent(name), dir));
       if (!stat.isFile()) continue;
+      const type = types.get(name) || 'Unclassified';
+      available.add(type);
       const version = `${stat.mtimeMs}:${stat.size}:${stat.ino}`;
       if (cache.get(name)?.version !== version) cache.set(name, {version, track:readLines(name)});
       const {track} = cache.get(name);
-      if (track.lines.length) tracks.push(track);
+      if (track.lines.length) tracks.push({...track, type});
     } catch (error) {
       console.warn(name, error.message);
     }
   }
-  return tracks;
+  return {tracks, types:[...available].sort()};
 }
 
 const assets = new Map([

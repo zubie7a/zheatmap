@@ -2,6 +2,7 @@
   "dependencies": {
     "@garmin/fitsdk": "^21.223.0",
     "@turf/simplify": "^7.5.1",
+    "csv-parse": "^7.0.3",
     "fast-xml-parser": "^5.12.1",
     "leaflet": "^1.9.4"
   }
