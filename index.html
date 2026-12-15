@@ -9,7 +9,16 @@
   #map { height:100vh; height:100dvh }
   nav { position:absolute; z-index:1000; top:16px; left:16px; background:white; box-shadow:0 2px 12px #17243926; border-radius:12px; padding:14px 16px }
   strong { display:block; font-size:17px; margin-bottom:10px }
-  strong::before { content:''; display:inline-block; width:20px; height:4px; background:#f45116; margin:0 8px 4px 0; border-radius:4px }
+  strong::before { content:''; display:inline-block; width:20px; height:4px; background:var(--line,#f45116); margin:0 8px 4px 0; border-radius:4px }
+  nav { max-height:calc(100dvh - 60px); overflow:auto }
+  details { margin-top:12px; border-top:1px solid #e5e7eb }
+  summary { cursor:pointer; padding-top:10px; font-weight:600 }
+  label { display:flex; align-items:center; justify-content:space-between; margin-top:12px }
+  output { color:#536174; font-variant-numeric:tabular-nums }
+  input { cursor:pointer; accent-color:#34445c }
+  input[type=range] { width:100%; margin:6px 0; display:block }
+  input[type=color] { padding:1px; background:white; border:1px solid #ddd; border-radius:6px }
+  #reset { margin-top:8px; width:100% }
   button { cursor:pointer; border:1px solid #ddd; background:white; padding:7px 10px; border-radius:6px; font:inherit }
   button:hover { background:#fff1ea }
 </style>
@@ -17,10 +26,41 @@
 <nav><strong id="count">Loading activities…</strong>
   <button disabled id="local">Most active area</button>
   <button disabled id="all">Show all</button>
+  <details open>
+    <summary>Line style</summary>
+    <label>Color <input id="color" type="color" value="#f45116"></label>
+    <label for="transparency">Transparency <output id="percent">38%</output></label>
+    <input id="transparency" type="range" min="0" max="100" value="38">
+    <label for="width">Thickness <output id="pixels">2.5 px</output></label>
+    <input id="width" type="range" min="0.5" max="12" step="0.5" value="2.5">
+    <button id="reset">Reset style</button>
+  </details>
 </nav>
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
 <script type="module">
   const count = document.querySelector('#count');
+  const panel = document.querySelector('details');
+  const color = document.querySelector('#color');
+  const transparency = document.querySelector('#transparency');
+  const thickness = document.querySelector('#width');
+  const routes = L.featureGroup();
+  function updateStyle() {
+    count.style.setProperty('--line', color.value);
+    document.querySelector('#percent').value = `${transparency.value}%`;
+    document.querySelector('#pixels').value = `${thickness.value} px`;
+    routes.setStyle({color:color.value, opacity:1-transparency.valueAsNumber/100, weight:thickness.valueAsNumber});
+  }
+  panel.oninput = updateStyle;
+  document.querySelector('#reset').onclick = () => {
+    for (const input of panel.querySelectorAll('input')) input.value = input.defaultValue;
+    updateStyle();
+  };
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && panel.open) {
+      panel.open = false;
+      panel.querySelector('summary').focus();
+    }
+  });
   const tracks = await fetch('/api/tracks').then(response => {
     if (!response.ok) throw new Error(response.statusText);
     return response.json();
@@ -44,9 +84,11 @@
   function localView() { map.setView(L.latLngBounds(main).getCenter(), 12); }
   localView();
   for (const lines of tracks) {
-    const route = L.polyline(lines,{color:'#f45116',weight:2.5,opacity:0.62,interactive:false}).addTo(map);
+    const route = L.polyline(lines,{interactive:false}).addTo(routes);
     bounds.extend(route.getBounds());
   }
+  updateStyle();
+  routes.addTo(map);
   count.textContent = `${tracks.length} activities`;
   document.querySelectorAll('nav button').forEach(button => button.disabled = false);
   document.querySelector('#local').onclick = localView;
