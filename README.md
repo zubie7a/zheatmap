@@ -11,7 +11,7 @@ Map your walks, rides, and runs on one canvas. See which streets you return to, 
 
 Drop the original ZIP onto the welcome screen or select the extracted folder containing `activities.csv` and `activities/`. For tracks from other sources, put GPX or FIT files in a folder named `activities` and select it. Gzip-compressed tracks work too. Without the CSV, activities appear as **Unclassified**.
 
-[![01]](https://zubie7a.github.io/zheatmap/)
+![Strava ZIP and folder import screen][01]
 
 [01]: images/01_Welcome.png "Import a Strava ZIP or folder"
 
@@ -19,7 +19,7 @@ Drop the original ZIP onto the welcome screen or select the extracted folder con
 
 Filter by activity type and date range to compare, for example, where you walk with where you ride. **Most active area** centers the map on the largest group of activity starts within 5 km of a starting point, using only the activities that match your filters.
 
-[![02]](https://zubie7a.github.io/zheatmap/)
+![Activity routes on a dark map][02]
 
 [02]: images/02_Initial.png "Activity routes over a dark OpenStreetMap basemap"
 
@@ -27,7 +27,7 @@ Filter by activity type and date range to compare, for example, where you walk w
 
 Choose **Routes only → Transparent** to remove the map. Adjust line color, thickness, and transparency, then save a PNG to layer over another image. The checkerboard marks transparent areas and disappears in the export.
 
-[![03]](https://zubie7a.github.io/zheatmap/)
+![Routes on a transparent background][03]
 
 [03]: images/03_Transparency.png "Routes on a transparent background"
 
@@ -35,7 +35,7 @@ Choose **Routes only → Transparent** to remove the map. Adjust line color, thi
 
 Frame the area you want and choose **Save routes as SVG**. Each visible activity becomes an editable path, clipped at the edges of the view. Paths follow the original direction of travel and appear oldest first. For chronological plotting, turn off path reordering and reversal in your plotter software.
 
-[![04]](https://zubie7a.github.io/zheatmap/)
+![Exported SVG routes in a vector editor][04]
 
 [04]: images/04_Vector_Export.png "Exported route paths in a vector editor"
 
@@ -43,7 +43,7 @@ Frame the area you want and choose **Save routes as SVG**. Each visible activity
 
 Browse the activity list by date. Each entry shows a route preview, name, type, distance, and moving time when available. Select an entry to zoom to its route and highlight it in red while keeping nearby tracks visible. Click the map to clear the highlight.
 
-[![05]](https://zubie7a.github.io/zheatmap/)
+![Selected activity highlighted in red][05]
 
 [05]: images/05_Route_Selection.png "A selected activity highlighted among nearby routes"
 
@@ -51,7 +51,7 @@ Browse the activity list by date. Each entry shows a route preview, name, type, 
 
 Under **Routes only**, select **Solid color** and pick a background for your PNG. Try thin, pale lines over a dark fill to bring out the shape of the street network.
 
-[![06]](https://zubie7a.github.io/zheatmap/)
+![Routes on a custom dark background][06]
 
 [06]: images/06_Background_Color.png "Routes on a custom dark background"
 
@@ -59,7 +59,7 @@ Under **Routes only**, select **Solid color** and pick a background for your PNG
 
 Open **Date range** and select **Animate** to watch routes appear in chronological order. Leave both dates blank to replay your entire history, or choose a shorter period and an activity type. **Reset** returns to the full selection.
 
-[![07]](https://zubie7a.github.io/zheatmap/)
+![Animation of routes appearing in chronological order][07]
 
 [07]: images/07_Animation.gif "Activity history unfolding over time"
 
