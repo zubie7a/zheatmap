@@ -52,7 +52,7 @@ async function activityMetadata(entry) {
       // csv-parse keeps the last duplicate Distance column, in meters.
       if (row.Filename) metadata.set(row.Filename.split('/').pop(), {
         type, title:row['Activity Name']?.trim(),
-        meters:Number.parseFloat(row.Distance), seconds:Number.parseFloat(row['Elapsed Time'])
+        meters:Number.parseFloat(row.Distance), seconds:Number.parseFloat(row['Moving Time'])
       });
     }
   } catch (error) {

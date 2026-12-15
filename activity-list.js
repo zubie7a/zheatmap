@@ -85,7 +85,7 @@ export function activityList(map, activities) {
       const total = Math.round(seconds);
       const hours = Math.floor(total / 3600);
       const minutes = Math.floor(total / 60) % 60;
-      values.push(`${hours}:${String(minutes).padStart(2,'0')}:${String(total % 60).padStart(2,'0')} elapsed`);
+      values.push(`${hours}:${String(minutes).padStart(2,'0')}:${String(total % 60).padStart(2,'0')} moving`);
     }
     stats.textContent = values.join(' · ');
     if (values.length) button.append(stats);
